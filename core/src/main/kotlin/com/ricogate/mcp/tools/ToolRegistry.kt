@@ -705,7 +705,7 @@ class AndroidToolRegistry(
                     connectTimeoutMs = 10_000
                 )
                 conn.hostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
-                conn.setRequestProperty("User-Agent", "Ricogate-MCP-Android/0.0.2")
+                conn.setRequestProperty("User-Agent", "Ricogate-MCP-Android/0.0.32")
                 try {
                     val code = conn.responseCode
                     if (code in setOf(301, 302, 303, 307, 308)) {

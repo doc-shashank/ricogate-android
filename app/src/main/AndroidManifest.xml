@@ -11,7 +11,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_ricogate_launcher"
-        android:label="Ricogate MCP"
+        android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.RicogateMcp">
 
@@ -38,7 +38,7 @@
             android:name=".service.RicogateTileService"
             android:exported="true"
             android:icon="@drawable/ic_ricogate_tile"
-            android:label="Ricogate MCP"
+            android:label="@string/tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

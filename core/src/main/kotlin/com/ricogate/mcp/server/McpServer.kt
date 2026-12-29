@@ -661,7 +661,7 @@ fun Application.ricogateMcpModule(
                     })
                     put("serverInfo", buildJsonObject {
                         put("name", "Ricogate MCP Android")
-                        put("version", "0.0.2")
+                        put("version", "0.0.32")
                     })
                 }
                 respondJson(call, HttpStatusCode.OK, okJson(result))

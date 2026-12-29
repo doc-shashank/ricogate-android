@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.ricogate.mcp.R
 import com.ricogate.mcp.state.RicogateAppStore
 
 /**
@@ -34,7 +35,7 @@ class RicogateTileService : TileService() {
         val st = RicogateAppStore.shared.state.value
         val running = overrideRunning ?: st.serverRunning
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = "Ricogate MCP"
+        tile.label = getString(R.string.tile_label)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when {
                 running && st.readOnlyMode -> "Live · Read-Only"

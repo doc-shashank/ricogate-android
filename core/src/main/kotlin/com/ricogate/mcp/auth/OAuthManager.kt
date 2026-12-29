@@ -104,7 +104,7 @@ private data class PersistedOAuthState(
 )
 
 class OAuthManager(
-    private val version: String = "0.0.2",
+    private val version: String = "0.0.32",
     private val workspaceExists: (String) -> Boolean = { it == "default" },
     private val workspaceNameOf: (String) -> String = { "Default Workspace" },
     private val nowMs: () -> Long = { System.currentTimeMillis() },

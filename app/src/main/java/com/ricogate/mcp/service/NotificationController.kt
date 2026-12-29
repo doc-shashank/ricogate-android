@@ -65,7 +65,7 @@ class NotificationController(private val context: Context) {
         val stopIntent = serviceActionIntent(McpForegroundService.ACTION_STOP, REQ_STOP)
 
         val roLabel = if (readOnlyMode) "Read-Only: ON" else "Read-Only: OFF"
-        val title = "Ricogate MCP · $workspaceName"
+        val title = "${context.getString(R.string.app_name)} · $workspaceName"
         val sub = "$tunnelStatus · $latestCallBanner"
 
         return NotificationCompat.Builder(context, CHANNEL_SERVICE_ID)

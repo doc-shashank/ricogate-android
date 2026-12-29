@@ -36,13 +36,20 @@ Defined in `app/build.gradle.kts` under flavor dimension `distribution`:
 
 | Property | `play` Flavor | `direct` Flavor |
 |---|---|---|
-| `applicationId` | `com.ricogate.mcp` | `com.ricogate.mcp.direct` |
-| `versionName` / `versionCode` | `0.0.2` / `2` | `0.0.2` / `2` |
+| `applicationId` (`release`) | `com.ricogate.mcp` | `com.ricogate.mcp.direct` |
+| `applicationId` (`debug`) | `com.ricogate.mcp.debug` | `com.ricogate.mcp.direct.debug` |
+| `versionName` / `versionCode` | `0.0.32` (`0.0.32-debug` in debug) / `3` | `0.0.32` (`0.0.32-debug` in debug) / `3` |
 | `BuildConfig.ALLOW_DIRECT_STORAGE` | `false` | `true` |
 | `BuildConfig.ALLOW_BUNDLED_CLOUDFLARED` | `false` | `true` |
 | Flavor Manifest (`app/src/<flavor>/AndroidManifest.xml`) | Empty (zero restricted permissions) | Adds `MANAGE_EXTERNAL_STORAGE` and `android:extractNativeLibs="true"` |
 | Storage Backends | App Sandbox, SAF (`SafWorkspaceFs`) | App Sandbox, SAF, Direct FS (`AndroidDirectStorage` + JGit) |
 | Tunnel Providers | Tailscale `tsnet` Funnel | Tailscale `tsnet` Funnel + optional build-time `libcloudflared.so` |
+
+### Build Types (`debug` vs `release`)
+
+- **`debug`**: Appends `.debug` to `applicationId` and `-debug` to `versionName`, overrides launcher/tile labels via `app/src/debug/res/values/strings.xml` (`Ricogate MCP Debug` / `Ricogate Debug`), and installs side-by-side with `release` builds on the same device.
+- **`release`**: Enables R8 minification (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) using `app/proguard-rules.pro` (preserving `TsnetNativeBridge` JNI exports, `kotlinx.serialization` serializers, and Eclipse JGit translation bundles).
+- **Optional Release Signing**: Provide a gitignored `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) at the repository root or set `RICOGATE_KEYSTORE_PATH`, `RICOGATE_KEYSTORE_PASSWORD`, `RICOGATE_KEY_ALIAS`, and `RICOGATE_KEY_PASSWORD`. Without signing credentials, release APKs build unsigned.
 
 ---
 

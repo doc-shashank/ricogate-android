@@ -234,4 +234,22 @@ class AppBugfixRegressionTest {
             "Theme changes must dynamically update system bar colors and light/dark status bar icons"
         )
     }
+
+    @Test
+    fun `debug and release build types are separated for side-by-side install and R8 release shrinking`() {
+        val root = resolveProjectRoot()
+        val gradleSrc = readFileText(root.resolve("app/build.gradle.kts"))
+        val mainManifest = readFileText(root.resolve("app/src/main/AndroidManifest.xml"))
+        val debugStrings = readFileText(root.resolve("app/src/debug/res/values/strings.xml"))
+        val proguardRules = readFileText(root.resolve("app/proguard-rules.pro"))
+
+        assertTrue(gradleSrc.contains("applicationIdSuffix = \".debug\""), "debug buildType must set .debug applicationIdSuffix")
+        assertTrue(gradleSrc.contains("versionNameSuffix = \"-debug\""), "debug buildType must set -debug versionNameSuffix")
+        assertTrue(gradleSrc.contains("isMinifyEnabled = true"), "release buildType must enable R8 minification")
+        assertTrue(gradleSrc.contains("isShrinkResources = true"), "release buildType must enable resource shrinking")
+        assertTrue(mainManifest.contains("android:label=\"@string/app_name\""), "AndroidManifest must reference @string/app_name")
+        assertTrue(mainManifest.contains("android:label=\"@string/tile_label\""), "RicogateTileService must reference @string/tile_label")
+        assertTrue(debugStrings.contains("Debug"), "debug strings.xml must distinguish debug app/tile labels")
+        assertTrue(proguardRules.contains("TsnetNativeBridge"), "proguard-rules.pro must keep TsnetNativeBridge JNI methods")
+    }
 }

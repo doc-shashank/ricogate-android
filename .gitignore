@@ -8,6 +8,7 @@ local.properties
 *.aab
 *.jks
 *.keystore
+keystore.properties
 app/libs/*.aar
 *.log
 /plans/
