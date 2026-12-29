@@ -37,7 +37,7 @@ Defined in `app/build.gradle.kts` under flavor dimension `distribution`:
 | Property | `play` Flavor | `direct` Flavor |
 |---|---|---|
 | `applicationId` | `com.ricogate.mcp` | `com.ricogate.mcp.direct` |
-| `versionName` / `versionCode` | `0.0.1` / `1` | `0.0.1` / `1` |
+| `versionName` / `versionCode` | `0.0.2` / `2` | `0.0.2` / `2` |
 | `BuildConfig.ALLOW_DIRECT_STORAGE` | `false` | `true` |
 | `BuildConfig.ALLOW_BUNDLED_CLOUDFLARED` | `false` | `true` |
 | Flavor Manifest (`app/src/<flavor>/AndroidManifest.xml`) | Empty (zero restricted permissions) | Adds `MANAGE_EXTERNAL_STORAGE` and `android:extractNativeLibs="true"` |

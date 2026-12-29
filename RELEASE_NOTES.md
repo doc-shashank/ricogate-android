@@ -1,5 +1,19 @@
 # Ricogate MCP Android Release Notes
 
+## Ricogate MCP Android v0.0.2
+
+### What's New in v0.0.2
+
+- **GitHub Actions CI, Native NDK Checks & Security Automation:**
+  - Added multi-module CI (`.github/workflows/ci.yml`) running pure-JVM `:core:test`, both Android unit test flavors (`play` and `direct`), debug APK assembly with automated Play-flavor manifest/permission verification, and `tunnel-go` tests (`go vet` + `go test -race`).
+  - Added path-filtered native JNI build verification (`.github/workflows/tunnel-native.yml`) that rebuilds `libtsnet_tunnel.so` (`arm64-v8a`, `x86_64`) via Android NDK and asserts 16 KB ELF page-size alignment (`0x4000`).
+  - Added automatic SemVer Git tag creation (`.github/workflows/auto-tag.yml`) on `main` whenever `versionName` in `app/build.gradle.kts` strictly increases (creates annotated `v<version>` tags without publishing a GitHub Release during pre-release).
+  - Added CodeQL (`java-kotlin`, `go`) + `govulncheck` workflow (`.github/workflows/security.yml`) and Dependabot (`.github/dependabot.yml`) for Gradle, Go modules, and GitHub Actions.
+- **Version Sync:**
+  - Bumped `versionCode` to `2` and `versionName` to `0.0.2` across Gradle, `OAuthManager`, `McpServer`, `ToolRegistry`, and documentation.
+
+---
+
 ## Ricogate MCP Android v0.0.1
 
 **Ricogate MCP Android v0.0.1** is the initial release of the native Android port of [Ricogate MCP](https://github.com/doc-shashank/ricogate-mcp), bringing local-first MCP file access, workspace-scoped OAuth 2.1, and BYO-account HTTPS tunneling to Android devices.

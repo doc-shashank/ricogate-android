@@ -1,0 +1,180 @@
+name: Auto Tag Version
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/build.gradle.kts
+  workflow_dispatch:
+    inputs:
+      tag_if_missing:
+        description: "Create tag for current app/build.gradle.kts versionName if missing (skip previous-commit increase check)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-tag-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  auto-tag:
+    name: Tag bumped version (pre-release, no release notes)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history & tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check version bump and push tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          TAG_IF_MISSING: ${{ inputs.tag_if_missing }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True, stderr=subprocess.PIPE).strip()
+
+          def write_summary(lines):
+              summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as fh:
+                      fh.write("\n".join(lines) + "\n")
+              for line in lines:
+                  print(line)
+
+          def extract_version_name(gradle_text):
+              m = re.search(r'\bversionName\s*=\s*"([^"]+)"', gradle_text)
+              return m.group(1).strip() if m else None
+
+          def parse_semver(raw):
+              v = (raw or "").strip().lstrip("vV")
+              m = re.match(r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$', v)
+              if not m:
+                  return None
+              return {
+                  "raw": v,
+                  "major": int(m.group(1)),
+                  "minor": int(m.group(2)),
+                  "patch": int(m.group(3)),
+                  "pre": m.group(4).split(".") if m.group(4) else [],
+              }
+
+          def compare_semver(a_str, b_str):
+              a = parse_semver(a_str)
+              b = parse_semver(b_str)
+              if not a or not b:
+                  raise ValueError(f"Invalid semver comparison: {a_str!r} vs {b_str!r}")
+              for k in ("major", "minor", "patch"):
+                  if a[k] != b[k]:
+                      return 1 if a[k] > b[k] else -1
+              a_pre, b_pre = a["pre"], b["pre"]
+              if not a_pre and not b_pre:
+                  return 0
+              if not a_pre:
+                  return 1
+              if not b_pre:
+                  return -1
+              for i in range(max(len(a_pre), len(b_pre))):
+                  if i >= len(a_pre):
+                      return -1
+                  if i >= len(b_pre):
+                      return 1
+                  ai, bi = a_pre[i], b_pre[i]
+                  if ai == bi:
+                      continue
+                  a_num, b_num = ai.isdigit(), bi.isdigit()
+                  if a_num and b_num:
+                      return 1 if int(ai) > int(bi) else -1
+                  if a_num:
+                      return -1
+                  if b_num:
+                      return 1
+                  return 1 if ai > bi else -1
+              return 0
+
+          with open("app/build.gradle.kts", "r", encoding="utf-8") as fh:
+              curr_raw = extract_version_name(fh.read())
+
+          curr = parse_semver(curr_raw)
+          if not curr:
+              sys.exit(f"ERROR: Could not parse valid semver versionName from app/build.gradle.kts (got {curr_raw!r})")
+
+          tag_name = f"v{curr['raw']}"
+          tag_exists = subprocess.run(
+              ["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag_name}"],
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+          ).returncode == 0
+
+          if tag_exists:
+              write_summary([
+                  "### Auto Tag Skipped",
+                  f"- Tag `{tag_name}` already exists.",
+              ])
+              sys.exit(0)
+
+          force_manual = (
+              os.environ.get("EVENT_NAME") == "workflow_dispatch"
+              and os.environ.get("TAG_IF_MISSING") == "true"
+          )
+          prev_version = None
+
+          if not force_manual:
+              zero_sha = "0" * 40
+              candidates = []
+              before_sha = os.environ.get("BEFORE_SHA", "")
+              if before_sha and before_sha != zero_sha:
+                  candidates.append(before_sha)
+              candidates.append("HEAD~1")
+
+              for ref in candidates:
+                  try:
+                      prev_text = git("show", f"{ref}:app/build.gradle.kts")
+                      prev_parsed = parse_semver(extract_version_name(prev_text))
+                      if prev_parsed:
+                          prev_version = prev_parsed["raw"]
+                          break
+                  except subprocess.CalledProcessError:
+                      continue
+
+              if not prev_version:
+                  write_summary([
+                      "### Auto Tag Skipped",
+                      f"- Could not resolve previous `app/build.gradle.kts` versionName to compare against `{curr['raw']}`.",
+                  ])
+                  sys.exit(0)
+
+              if compare_semver(curr["raw"], prev_version) <= 0:
+                  write_summary([
+                      "### Auto Tag Skipped",
+                      f"- Version `{curr['raw']}` is not higher than previous version `{prev_version}`.",
+                  ])
+                  sys.exit(0)
+
+          head_sha = os.environ.get("HEAD_SHA") or git("rev-parse", "HEAD")
+          git("config", "user.name", "github-actions[bot]")
+          git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+          git("tag", "-a", tag_name, "-m", f"Version {tag_name}", head_sha)
+          git("push", "origin", f"refs/tags/{tag_name}")
+
+          write_summary([
+              f"### Created Version Tag `{tag_name}`",
+              f"- Previous version: `{prev_version or 'manual dispatch'}`",
+              f"- New version: `{curr['raw']}`",
+              f"- Commit: `{head_sha}`",
+              "- GitHub Release: skipped (pre-release tag only)",
+          ])
+          EOF

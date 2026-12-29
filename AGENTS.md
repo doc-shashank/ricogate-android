@@ -89,4 +89,4 @@ On Linux/macOS, replace `.\gradlew.bat` with `./gradlew`.
 - **`:core` tests (`core/src/test/kotlin/com/ricogate/mcp/`)** use JUnit 5 (`useJUnitPlatform()`), `kotlinx-coroutines-test`, and `ktor-server-test-host` (`testApplication`). Prefer `@TempDir` for isolated filesystem/JGit tests and injectable clocks (`nowMs`) / `urlFetcher` lambdas for deterministic tests.
 - **`:app` tests (`app/src/test/kotlin/com/ricogate/mcp/`)** test pure-Kotlin app-layer contracts (`SafTreeIndex`, `RicogateAppStore`, `WordDiffEngine`, `TsnetTunnelProvider` with mock `TsnetBridgeBackend`, `CloudflareTunnelProvider` output parsing, and manifest/flavor compliance) on both `play` and `direct` flavors.
 - **`tunnel-go/` tests** verify Go-side `tsnetBridge` lifecycle and contract invariants via `go test ./...`.
-- **Keep version pinned at `0.0.1`** unless a release bump is explicitly requested.
+- **Keep version pinned to `app/build.gradle.kts`** (`0.0.2`) unless a version bump is explicitly requested.

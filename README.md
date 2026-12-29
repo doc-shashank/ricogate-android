@@ -3,7 +3,7 @@
 **Your web & mobile AI, working on your Android files. Nothing else.**
 
 > [!IMPORTANT]
-> **v0.0.1 is an active pre-release.** Ricogate MCP Android is currently under active development, and features, behavior, or documentation may change.
+> **v0.0.2 is an active pre-release.** Ricogate MCP Android is currently under active development, and features, behavior, or documentation may change.
 
 > [!NOTE]
 > **Ricogate MCP Android** is the native Kotlin, Ktor CIO, and Jetpack Compose port of **[Ricogate MCP](https://github.com/doc-shashank/ricogate-mcp)**. It runs a local-first Streamable HTTP MCP server on `127.0.0.1:2107` with encrypted BYO-account HTTPS tunneling so you can connect **Gemini Android / Gemini Web**, **Claude**, or **ChatGPT** custom MCP connectors directly to on-device folders.
@@ -98,7 +98,7 @@ On Linux/macOS, run `cd tunnel-go && ./build-so.sh`. This builds 16 KB page-alig
 
 ## Documentation
 
-- [Release Notes](RELEASE_NOTES.md): what's included in Ricogate MCP Android v0.0.1.
+- [Release Notes](RELEASE_NOTES.md): what's included in Ricogate MCP Android v0.0.2.
 - [Tools Reference](docs/TOOLS.md): all 14 tools, schemas, annotations, and capabilities.
 - [App UI, Foreground Service & Tunnels](docs/APP_AND_TUNNELS.md): Compose dashboard, themes, notifications, Quick Settings tile, standby, and tunnel policies.
 - [Security Model](docs/SECURITY.md): OAuth 2.1, Folder Jail, Secret Guard, KeyStore Vault, SAF isolation, and SSRF hardening.

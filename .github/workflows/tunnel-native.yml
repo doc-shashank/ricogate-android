@@ -1,0 +1,89 @@
+name: Tunnel Native (.so) Build & 16 KB Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tunnel-go/**
+      - .github/workflows/tunnel-native.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - tunnel-go/**
+      - .github/workflows/tunnel-native.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build-native-so:
+    name: Build libtsnet_tunnel.so (arm64-v8a + x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go (latest stable for 16 KB page-size support)
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: tunnel-go/go.sum
+
+      - name: Ensure Android NDK is available
+        run: |
+          NDK_DIR="${ANDROID_NDK_HOME:-}"
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            if [ -d "$ANDROID_HOME/ndk" ]; then
+              NDK_DIR="$(ls -1d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            fi
+          fi
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            yes | "$SDKMANAGER" --install "ndk;28.0.13004108"
+            NDK_DIR="$ANDROID_HOME/ndk/28.0.13004108"
+          fi
+          echo "Using Android NDK: $NDK_DIR"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build Android JNI shared libraries
+        working-directory: tunnel-go
+        run: |
+          chmod +x build-so.sh
+          ./build-so.sh
+
+      - name: Verify 16 KB ELF LOAD segment alignment
+        run: |
+          python3 - <<'EOF'
+          import subprocess
+          import sys
+
+          targets = [
+              "app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so",
+              "app/src/main/jniLibs/x86_64/libtsnet_tunnel.so",
+          ]
+
+          for so_path in targets:
+              out = subprocess.check_output(["readelf", "-lW", so_path], text=True)
+              loads = [line for line in out.splitlines() if line.strip().startswith("LOAD")]
+              if not loads:
+                  sys.exit(f"ERROR: No LOAD segments found in {so_path}")
+              for line in loads:
+                  align = int(line.split()[-1], 16)
+                  if align < 0x4000:
+                      sys.exit(f"ERROR: {so_path} has LOAD alignment {hex(align)} < 0x4000 (16 KB): {line}")
+              print(f"OK: {so_path} ({len(loads)} LOAD segments aligned >= 16 KB)")
+          EOF
+
+      - name: Upload built native libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: libtsnet_tunnel-so
+          path: |
+            app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so
+            app/src/main/jniLibs/x86_64/libtsnet_tunnel.so
+          retention-days: 14
