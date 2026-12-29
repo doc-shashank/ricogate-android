@@ -1,0 +1,23 @@
+Ricogate MCP Android
+Copyright (C) 2026 Shashank Agrahari (doc-shashank)
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by
+the Free Software Foundation, version 3 of the License (AGPL-3.0-only).
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+===========================================================================
+Third-Party Open Source Attributions (Compatible with AGPL-3.0-only)
+===========================================================================
+- Kotlin Standard Library, Coroutines, Serialization (Apache-2.0)
+- Ktor Server & Client (Apache-2.0)
+- AndroidX & Jetpack Compose (Apache-2.0)
+- Google Tink (Apache-2.0)
+- Eclipse JGit (Eclipse Distribution License 1.0 / BSD-3-Clause)
+- Tailscale tsnet (BSD-3-Clause) — when built with tunnel-go JNI (libtsnet_tunnel.so)
+- Cinzel Decorative, Plus Jakarta Sans, JetBrains Mono (SIL OFL 1.1)
+- Derived conceptually from Ricogate MCP (AGPL-3.0-only) and Easy MCP (MIT, Copyright (c) 2026 Anh Phong)
