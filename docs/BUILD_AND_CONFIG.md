@@ -1,0 +1,100 @@
+# Ricogate MCP Android — Build, Flavors & Configuration
+
+## Prerequisites
+
+- **JDK 21** (Gradle Kotlin JVM toolchain is pinned to JDK 21, compiling bytecode to JVM 17).
+- **Android SDK** with `compileSdk 35` / `targetSdk 35` / `minSdk 26` (Android 8.0+).
+- **Optional (for rebuilding `libtsnet_tunnel.so`):**
+  - **Go** 1.23+ (**Go 1.26+ recommended** for Android 16 KB page-size support).
+  - **Android NDK** r28+ (**NDK r30 LTS recommended**), via `ANDROID_NDK_HOME` or `$ANDROID_HOME/ndk/<ver>`.
+
+---
+
+## Gradle Commands
+
+Run from the repository root (use `./gradlew` on Linux/macOS):
+
+```powershell
+# Pure-JVM core tests (security, OAuth, Ktor MCP server, 14 tools, JGit, EditEngine, snapshots, themes)
+.\gradlew.bat :core:test
+
+# Android app unit tests (both distribution flavors)
+.\gradlew.bat :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest
+
+# Assemble debug APKs
+.\gradlew.bat :app:assemblePlayDebug :app:assembleDirectDebug
+
+# Assemble release APKs (unsigned unless signing config is provided)
+.\gradlew.bat :app:assemblePlayRelease :app:assembleDirectRelease
+```
+
+---
+
+## Distribution Flavor Matrix
+
+Defined in `app/build.gradle.kts` under flavor dimension `distribution`:
+
+| Property | `play` Flavor | `direct` Flavor |
+|---|---|---|
+| `applicationId` | `com.ricogate.mcp` | `com.ricogate.mcp.direct` |
+| `versionName` / `versionCode` | `0.0.1` / `1` | `0.0.1` / `1` |
+| `BuildConfig.ALLOW_DIRECT_STORAGE` | `false` | `true` |
+| `BuildConfig.ALLOW_BUNDLED_CLOUDFLARED` | `false` | `true` |
+| Flavor Manifest (`app/src/<flavor>/AndroidManifest.xml`) | Empty (zero restricted permissions) | Adds `MANAGE_EXTERNAL_STORAGE` and `android:extractNativeLibs="true"` |
+| Storage Backends | App Sandbox, SAF (`SafWorkspaceFs`) | App Sandbox, SAF, Direct FS (`AndroidDirectStorage` + JGit) |
+| Tunnel Providers | Tailscale `tsnet` Funnel | Tailscale `tsnet` Funnel + optional build-time `libcloudflared.so` |
+
+---
+
+## Native Libraries (`tunnel-go/` & Optional `cloudflared`)
+
+### Tailscale `tsnet` Funnel (`libtsnet_tunnel.so`)
+
+Compiled via standard Go `-buildmode=c-shared` + C JNI (`tunnel-go/jni_android.c`, zero `gomobile` dependency) with `-Wl,-z,max-page-size=16384` (16 KB page alignment):
+
+```powershell
+# Windows PowerShell
+cd tunnel-go
+go test ./...
+.\build-so.ps1
+```
+
+```bash
+# Linux / macOS
+cd tunnel-go
+go test ./...
+./build-so.sh
+```
+
+Outputs:
+- `app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so`
+- `app/src/main/jniLibs/x86_64/libtsnet_tunnel.so`
+
+### Optional Bundled `cloudflared` (`direct` Flavor Only)
+
+Runtime binary downloads are forbidden. To enable Cloudflare Named / Quick Tunnels on `direct` builds, place a build-time ARM64 `cloudflared` binary at:
+- `app/src/direct/jniLibs/arm64-v8a/libcloudflared.so`
+
+Because `app/src/direct/AndroidManifest.xml` sets `android:extractNativeLibs="true"`, Android unpacks it into `applicationInfo.nativeLibraryDir` where `CloudflareTunnelProvider` checks execute permission before launching.
+
+---
+
+## On-Device Storage & Configuration Files
+
+All configuration lives inside Android app-private storage (`android:allowBackup="false"`):
+
+| Store / Path | Backing Mechanism | Contents |
+|---|---|---|
+| `ricogate_settings_prefs` | Jetpack DataStore (`SettingsStore`) | Non-secret preferences: `theme_id`, `tunnel_mode`, `read_only_mode`, `secret_guard_enabled`, `standby_timeout_minutes` (default `30`), `workspace_mode` (`sandbox`/`saf`/`direct`), `saf_tree_uri`, `direct_path`. |
+| `ricogate_vault_prefs` | DataStore + Android Keystore + Tink `AES256_GCM` (`KeyStoreVault`) | Encrypted secrets: per-workspace bearer token (`ws_token_default`), serialized OAuth clients & SHA-256 token hashes (`oauth_manager_state_v1`), BYO Cloudflare Named Tunnel token (`cloudflare_named_token`). |
+| `ricogate_tink_keyset_prefs` | `AndroidKeysetManager` SharedPreferences | Hardware-backed Tink AEAD keyset wrapped by `android-keystore://ricogate_master_key`. |
+| `<filesDir>/workspaces/default` | App-private filesystem | Default sandbox workspace or SAF mirrored text cache (up to 500 files, 2 MB per file, excluding `.git`, `node_modules`, `build`, and Secret Guard matches). |
+| `<filesDir>/tunnel-state` | App-private filesystem | Persistent Tailscale `tsnet` state directory so your `*.ts.net` identity persists across restarts. |
+
+---
+
+## Network & Port Defaults
+
+- **Local bind address:** `127.0.0.1:2107` (`McpForegroundService.DEFAULT_PORT = 2107`), matching desktop Ricogate MCP.
+- **Default workspace route:** `/w/ws_default/mcp` (legacy `/mcp` also supported for the default workspace).
+- **Android DNS fallback (`tunnel-go/tunnel.go`):** When `/etc/resolv.conf` is absent on Android, `net.DefaultResolver` automatically falls back to `1.1.1.1:53` / `8.8.8.8:53` so Tailscale control-plane lookups succeed.
