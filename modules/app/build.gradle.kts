@@ -2,7 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -103,10 +102,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -114,10 +109,14 @@ android {
 
     sourceSets {
         getByName("main") {
-            jniLibs.srcDir(rootProject.layout.projectDirectory.dir("artifacts/native/jniLibs"))
+            jniLibs.directories.add(
+                rootProject.layout.projectDirectory.dir("artifacts/native/jniLibs").asFile.relativeTo(projectDir).path
+            )
         }
         getByName("direct") {
-            jniLibs.srcDir(rootProject.layout.projectDirectory.dir("artifacts/native/directJniLibs"))
+            jniLibs.directories.add(
+                rootProject.layout.projectDirectory.dir("artifacts/native/directJniLibs").asFile.relativeTo(projectDir).path
+            )
         }
     }
 
@@ -145,6 +144,12 @@ android {
         unitTests.all {
             it.useJUnitPlatform()
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
