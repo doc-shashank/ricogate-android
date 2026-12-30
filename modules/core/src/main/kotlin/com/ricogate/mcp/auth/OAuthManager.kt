@@ -104,7 +104,7 @@ private data class PersistedOAuthState(
 )
 
 class OAuthManager(
-    private val version: String = "0.0.32",
+    private val version: String = "0.0.33",
     private val workspaceExists: (String) -> Boolean = { it == "default" },
     private val workspaceNameOf: (String) -> String = { "Default Workspace" },
     private val nowMs: () -> Long = { System.currentTimeMillis() },
@@ -229,7 +229,7 @@ class OAuthManager(
         val wsName = workspaceNameOf(wsId)
         return ProtectedResourceMetadata(
             resource = "$base$cleanSuffix",
-            resource_name = "Ricogate MCP — $wsName",
+            resource_name = "Ricogate MCP â€” $wsName",
             authorization_servers = listOf(authServer),
             bearer_methods_supported = listOf("header"),
             scopes_supported = McpScopes.SUPPORTED_SCOPES

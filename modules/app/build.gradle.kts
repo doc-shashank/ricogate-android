@@ -41,8 +41,8 @@ android {
         applicationId = "com.ricogate.mcp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.0.32"
+        versionCode = 4
+        versionName = "0.0.33"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (requestedAbis.isNotEmpty()) {
             ndk {

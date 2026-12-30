@@ -508,9 +508,9 @@ class AndroidToolRegistry(
             "quot" to "\"",
             "apos" to "'",
             "nbsp" to " ",
-            "ndash" to "–",
-            "mdash" to "—",
-            "copy" to "©"
+            "ndash" to "â€“",
+            "mdash" to "â€”",
+            "copy" to "Â©"
         )
 
         internal fun decodeHtmlEntities(str: String): String = HTML_ENTITY_RE.replace(str) { m ->
@@ -705,7 +705,7 @@ class AndroidToolRegistry(
                     connectTimeoutMs = 10_000
                 )
                 conn.hostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier()
-                conn.setRequestProperty("User-Agent", "Ricogate-MCP-Android/0.0.32")
+                conn.setRequestProperty("User-Agent", "Ricogate-MCP-Android/0.0.33")
                 try {
                     val code = conn.responseCode
                     if (code in setOf(301, 302, 303, 307, 308)) {
