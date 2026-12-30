@@ -48,7 +48,7 @@ jobs:
           category: "/language:java-kotlin"
 
   codeql-go:
-    name: CodeQL (Go tunnel-go)
+    name: CodeQL (Go modules/tunnel-go)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -57,8 +57,8 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: tunnel-go/go.mod
-          cache-dependency-path: tunnel-go/go.sum
+          go-version-file: modules/tunnel-go/go.mod
+          cache-dependency-path: modules/tunnel-go/go.sum
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
@@ -67,7 +67,7 @@ jobs:
           build-mode: manual
 
       - name: Build tunnel-go for CodeQL
-        working-directory: tunnel-go
+        working-directory: modules/tunnel-go
         run: go build -o /dev/null .
 
       - name: Perform CodeQL Analysis
@@ -76,11 +76,11 @@ jobs:
           category: "/language:go"
 
   govulncheck:
-    name: Go Vulnerability Check (tunnel-go)
+    name: Go Vulnerability Check (modules/tunnel-go)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: tunnel-go
+        working-directory: modules/tunnel-go
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -89,7 +89,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: stable
-          cache-dependency-path: tunnel-go/go.sum
+          cache-dependency-path: modules/tunnel-go/go.sum
 
       - name: Install & run govulncheck
         run: |

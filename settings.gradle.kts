@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "RicogateMcpAndroid"
 include(":core", ":app")
+project(":core").projectDir = file("modules/core")
+project(":app").projectDir = file("modules/app")

@@ -17,10 +17,20 @@ import java.nio.file.Paths
 
 class AppBugfixRegressionTest {
 
-    private fun resolveProjectRoot(): Path =
-        Paths.get("").toAbsolutePath().let { cwd ->
-            if (cwd.fileName.toString() == "app") cwd.parent else cwd
+    private fun resolveProjectRoot(): Path {
+        var cur: Path? = Paths.get("").toAbsolutePath()
+        while (cur != null) {
+            if (Files.exists(cur.resolve("settings.gradle.kts"))) return cur
+            cur = cur.parent
         }
+        return Paths.get("").toAbsolutePath()
+    }
+
+    private fun resolveModule(name: String): Path {
+        val root = resolveProjectRoot()
+        val grouped = root.resolve("modules/$name")
+        return if (Files.exists(grouped)) grouped else root.resolve(name)
+    }
 
     private fun readFileText(path: Path): String = path.toFile().readText(Charsets.UTF_8)
 
@@ -37,7 +47,7 @@ class AppBugfixRegressionTest {
         )
 
         val safSrc = readFileText(
-            resolveProjectRoot().resolve("app/src/main/java/com/ricogate/mcp/storage/SafWorkspaceFs.kt")
+            resolveModule("app").resolve("src/main/java/com/ricogate/mcp/storage/SafWorkspaceFs.kt")
         )
         assertTrue(safSrc.contains("createDocument"), "SafWorkspaceFs must create new files/dirs via DocumentsContract.createDocument")
         assertTrue(safSrc.contains("deleteDocument"), "SafWorkspaceFs must delete files via DocumentsContract.deleteDocument")
@@ -46,9 +56,9 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `bug4 MainActivity Read-Only toggle does not double-flip via ACTION_TOGGLE_READ_ONLY`() {
-        val root = resolveProjectRoot()
-        val mainSrc = readFileText(root.resolve("app/src/main/java/com/ricogate/mcp/MainActivity.kt"))
-        val svcSrc = readFileText(root.resolve("app/src/main/java/com/ricogate/mcp/service/McpForegroundService.kt"))
+        val appDir = resolveModule("app")
+        val mainSrc = readFileText(appDir.resolve("src/main/java/com/ricogate/mcp/MainActivity.kt"))
+        val svcSrc = readFileText(appDir.resolve("src/main/java/com/ricogate/mcp/service/McpForegroundService.kt"))
 
         assertFalse(
             mainSrc.contains("ACTION_TOGGLE_READ_ONLY"),
@@ -66,9 +76,9 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `bug5 Direct FS UI dispatches ACTION_SET_DIRECT_PATH and MainActivity refreshes permissions on resume`() {
-        val root = resolveProjectRoot()
-        val mainSrc = readFileText(root.resolve("app/src/main/java/com/ricogate/mcp/MainActivity.kt"))
-        val screenSrc = readFileText(root.resolve("app/src/main/java/com/ricogate/mcp/ui/screens/RicogateAppScreen.kt"))
+        val appDir = resolveModule("app")
+        val mainSrc = readFileText(appDir.resolve("src/main/java/com/ricogate/mcp/MainActivity.kt"))
+        val screenSrc = readFileText(appDir.resolve("src/main/java/com/ricogate/mcp/ui/screens/RicogateAppScreen.kt"))
 
         assertTrue(
             mainSrc.contains("ACTION_SET_DIRECT_PATH"),
@@ -86,8 +96,9 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `bug7 McpForegroundService guards start-stop concurrency and avoids duplicate onDestroy teardown`() {
+        val appDir = resolveModule("app")
         val svcSrc = readFileText(
-            resolveProjectRoot().resolve("app/src/main/java/com/ricogate/mcp/service/McpForegroundService.kt")
+            appDir.resolve("src/main/java/com/ricogate/mcp/service/McpForegroundService.kt")
         )
         assertTrue(
             svcSrc.contains("Mutex"),
@@ -98,7 +109,7 @@ class AppBugfixRegressionTest {
             "McpForegroundService.performUndo must advance via snapshotStore.latestUnreverted()"
         )
         val notifSrc = readFileText(
-            resolveProjectRoot().resolve("app/src/main/java/com/ricogate/mcp/service/NotificationController.kt")
+            appDir.resolve("src/main/java/com/ricogate/mcp/service/NotificationController.kt")
         )
         assertTrue(
             notifSrc.contains("getForegroundService") || notifSrc.contains("BroadcastReceiver"),
@@ -150,9 +161,9 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `bug8 tunnel-go bridge gates publicURL on ListenFunnel exports tsnetLastError and handles Android DNS`() {
-        val root = resolveProjectRoot()
-        val goSrc = readFileText(root.resolve("tunnel-go/tunnel.go"))
-        val jniSrc = readFileText(root.resolve("tunnel-go/jni_android.c"))
+        val tunnelDir = resolveModule("tunnel-go")
+        val goSrc = readFileText(tunnelDir.resolve("tunnel.go"))
+        val jniSrc = readFileText(tunnelDir.resolve("jni_android.c"))
 
         assertTrue(goSrc.contains("//export tsnetLastError"), "tunnel.go must export tsnetLastError for Funnel failure reporting")
         assertTrue(jniSrc.contains("nativeLastError"), "jni_android.c must bind nativeLastError")
@@ -182,9 +193,9 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `bug9 direct flavor enables native library extraction while play flavor stays clean`() {
-        val root = resolveProjectRoot()
-        val directManifest = readFileText(root.resolve("app/src/direct/AndroidManifest.xml"))
-        val gradleSrc = readFileText(root.resolve("app/build.gradle.kts"))
+        val appDir = resolveModule("app")
+        val directManifest = readFileText(appDir.resolve("src/direct/AndroidManifest.xml"))
+        val gradleSrc = readFileText(appDir.resolve("build.gradle.kts"))
 
         assertTrue(
             directManifest.contains("extractNativeLibs=\"true\"") || gradleSrc.contains("useLegacyPackaging"),
@@ -194,13 +205,13 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `bug14 settings and SAF tree URI persist via SettingsStore and apply live while server runs`() {
-        val root = resolveProjectRoot()
-        val settingsFile = root.resolve("app/src/main/java/com/ricogate/mcp/storage/SettingsStore.kt")
+        val appDir = resolveModule("app")
+        val settingsFile = appDir.resolve("src/main/java/com/ricogate/mcp/storage/SettingsStore.kt")
         assertTrue(
             Files.exists(settingsFile),
             "SettingsStore.kt must exist to persist theme, tunnel mode, standby timeout, and SAF URI across restarts"
         )
-        val svcSrc = readFileText(root.resolve("app/src/main/java/com/ricogate/mcp/service/McpForegroundService.kt"))
+        val svcSrc = readFileText(appDir.resolve("src/main/java/com/ricogate/mcp/service/McpForegroundService.kt"))
         assertTrue(
             svcSrc.contains("serializeState") && svcSrc.contains("restoreState"),
             "McpForegroundService must persist and restore OAuthManager state across restarts"
@@ -214,7 +225,7 @@ class AppBugfixRegressionTest {
     @Test
     fun `bugP1 OAuth notification PendingIntents avoid requestCode collisions`() {
         val notifSrc = readFileText(
-            resolveProjectRoot().resolve("app/src/main/java/com/ricogate/mcp/service/NotificationController.kt")
+            resolveModule("app").resolve("src/main/java/com/ricogate/mcp/service/NotificationController.kt")
         )
         assertFalse(
             notifSrc.contains("+ 1000") && notifSrc.contains("+ 2000"),
@@ -224,9 +235,9 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `bugP3 light theme dynamically updates system status and navigation bar appearance`() {
-        val root = resolveProjectRoot()
-        val themeSrc = readFileText(root.resolve("app/src/main/java/com/ricogate/mcp/ui/theme/RicogateComposeTheme.kt"))
-        val mainSrc = readFileText(root.resolve("app/src/main/java/com/ricogate/mcp/MainActivity.kt"))
+        val appDir = resolveModule("app")
+        val themeSrc = readFileText(appDir.resolve("src/main/java/com/ricogate/mcp/ui/theme/RicogateComposeTheme.kt"))
+        val mainSrc = readFileText(appDir.resolve("src/main/java/com/ricogate/mcp/MainActivity.kt"))
         val combined = themeSrc + "\n" + mainSrc
 
         assertTrue(
@@ -237,11 +248,11 @@ class AppBugfixRegressionTest {
 
     @Test
     fun `debug and release build types are separated for side-by-side install and R8 release shrinking`() {
-        val root = resolveProjectRoot()
-        val gradleSrc = readFileText(root.resolve("app/build.gradle.kts"))
-        val mainManifest = readFileText(root.resolve("app/src/main/AndroidManifest.xml"))
-        val debugStrings = readFileText(root.resolve("app/src/debug/res/values/strings.xml"))
-        val proguardRules = readFileText(root.resolve("app/proguard-rules.pro"))
+        val appDir = resolveModule("app")
+        val gradleSrc = readFileText(appDir.resolve("build.gradle.kts"))
+        val mainManifest = readFileText(appDir.resolve("src/main/AndroidManifest.xml"))
+        val debugStrings = readFileText(appDir.resolve("src/debug/res/values/strings.xml"))
+        val proguardRules = readFileText(appDir.resolve("proguard-rules.pro"))
 
         assertTrue(gradleSrc.contains("applicationIdSuffix = \".debug\""), "debug buildType must set .debug applicationIdSuffix")
         assertTrue(gradleSrc.contains("versionNameSuffix = \"-debug\""), "debug buildType must set -debug versionNameSuffix")

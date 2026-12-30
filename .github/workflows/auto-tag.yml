@@ -4,11 +4,12 @@ on:
   push:
     branches: [main]
     paths:
+      - modules/app/build.gradle.kts
       - app/build.gradle.kts
   workflow_dispatch:
     inputs:
       tag_if_missing:
-        description: "Create tag for current app/build.gradle.kts versionName if missing (skip previous-commit increase check)"
+        description: "Create tag for current modules/app/build.gradle.kts versionName if missing (skip previous-commit increase check)"
         type: boolean
         required: false
         default: false
@@ -105,12 +106,17 @@ jobs:
                   return 1 if ai > bi else -1
               return 0
 
-          with open("app/build.gradle.kts", "r", encoding="utf-8") as fh:
+          gradle_candidates = ["modules/app/build.gradle.kts", "app/build.gradle.kts"]
+          gradle_path = next((p for p in gradle_candidates if os.path.isfile(p)), None)
+          if not gradle_path:
+              sys.exit("ERROR: Could not find modules/app/build.gradle.kts or app/build.gradle.kts")
+
+          with open(gradle_path, "r", encoding="utf-8") as fh:
               curr_raw = extract_version_name(fh.read())
 
           curr = parse_semver(curr_raw)
           if not curr:
-              sys.exit(f"ERROR: Could not parse valid semver versionName from app/build.gradle.kts (got {curr_raw!r})")
+              sys.exit(f"ERROR: Could not parse valid semver versionName from {gradle_path} (got {curr_raw!r})")
 
           tag_name = f"v{curr['raw']}"
           tag_exists = subprocess.run(
@@ -141,19 +147,22 @@ jobs:
               candidates.append("HEAD~1")
 
               for ref in candidates:
-                  try:
-                      prev_text = git("show", f"{ref}:app/build.gradle.kts")
-                      prev_parsed = parse_semver(extract_version_name(prev_text))
-                      if prev_parsed:
-                          prev_version = prev_parsed["raw"]
-                          break
-                  except subprocess.CalledProcessError:
-                      continue
+                  for rel_path in gradle_candidates:
+                      try:
+                          prev_text = git("show", f"{ref}:{rel_path}")
+                          prev_parsed = parse_semver(extract_version_name(prev_text))
+                          if prev_parsed:
+                              prev_version = prev_parsed["raw"]
+                              break
+                      except subprocess.CalledProcessError:
+                          continue
+                  if prev_version:
+                      break
 
               if not prev_version:
                   write_summary([
                       "### Auto Tag Skipped",
-                      f"- Could not resolve previous `app/build.gradle.kts` versionName to compare against `{curr['raw']}`.",
+                      f"- Could not resolve previous `{gradle_path}` versionName to compare against `{curr['raw']}`.",
                   ])
                   sys.exit(0)
 

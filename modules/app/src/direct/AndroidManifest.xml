@@ -3,6 +3,6 @@
     <!-- Direct / GitHub sideload flavor adds optional All Files Access for DirectFs & JGit -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
-    <!-- Enable native library extraction on direct flavor so bundled libcloudflared.so exists in nativeLibraryDir -->
-    <application android:extractNativeLibs="true" />
+    <!-- Native library extraction (extractNativeLibs=true) is enabled for direct flavor via
+         androidComponents { packaging.jniLibs.useLegacyPackaging = true } in modules/app/build.gradle.kts -->
 </manifest>

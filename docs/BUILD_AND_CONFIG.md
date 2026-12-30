@@ -33,7 +33,7 @@ Run from the repository root (use `./gradlew` on Linux/macOS):
 
 ## Distribution Flavor Matrix
 
-Defined in `app/build.gradle.kts` under flavor dimension `distribution`:
+Defined in `modules/app/build.gradle.kts` under flavor dimension `distribution`:
 
 | Property | `play` Flavor | `direct` Flavor |
 |---|---|---|
@@ -42,27 +42,31 @@ Defined in `app/build.gradle.kts` under flavor dimension `distribution`:
 | `versionName` / `versionCode` | `0.0.32` (`0.0.32-debug` in debug) / `3` | `0.0.32` (`0.0.32-debug` in debug) / `3` |
 | `BuildConfig.ALLOW_DIRECT_STORAGE` | `false` | `true` |
 | `BuildConfig.ALLOW_BUNDLED_CLOUDFLARED` | `false` | `true` |
-| Flavor Manifest (`app/src/<flavor>/AndroidManifest.xml`) | Empty (zero restricted permissions) | Adds `MANAGE_EXTERNAL_STORAGE` and `android:extractNativeLibs="true"` |
+| Flavor Manifest (`modules/app/src/<flavor>/AndroidManifest.xml`) | Empty (zero restricted permissions; `useLegacyPackaging = false`) | Adds `MANAGE_EXTERNAL_STORAGE` (and `useLegacyPackaging = true` via Gradle `androidComponents`) |
 | Storage Backends | App Sandbox, SAF (`SafWorkspaceFs`) | App Sandbox, SAF, Direct FS (`AndroidDirectStorage` + JGit) |
 | Tunnel Providers | Tailscale `tsnet` Funnel | Tailscale `tsnet` Funnel + optional build-time `libcloudflared.so` |
 
 ### Build Types (`debug` vs `release`)
 
-- **`debug`**: Appends `.debug` to `applicationId` and `-debug` to `versionName`, overrides launcher/tile labels via `app/src/debug/res/values/strings.xml` (`Ricogate MCP Debug` / `Ricogate Debug`), and installs side-by-side with `release` builds on the same device.
-- **`release`**: Enables R8 minification (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) using `app/proguard-rules.pro` (preserving `TsnetNativeBridge` JNI exports, `kotlinx.serialization` serializers, and Eclipse JGit translation bundles).
+- **`debug`**: Appends `.debug` to `applicationId` and `-debug` to `versionName`, overrides launcher/tile labels via `modules/app/src/debug/res/values/strings.xml` (`Ricogate MCP Debug` / `Ricogate Debug`), and installs side-by-side with `release` builds on the same device.
+- **`release`**: Enables R8 minification (`isMinifyEnabled = true`) and resource shrinking (`isShrinkResources = true`) using `modules/app/proguard-rules.pro` (preserving `TsnetNativeBridge` JNI exports, `kotlinx.serialization` serializers, and Eclipse JGit translation bundles).
 - **Optional Release Signing**: Provide a gitignored `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) at the repository root or set `RICOGATE_KEYSTORE_PATH`, `RICOGATE_KEYSTORE_PASSWORD`, `RICOGATE_KEY_ALIAS`, and `RICOGATE_KEY_PASSWORD`. Without signing credentials, release APKs build unsigned.
+- **Artifact Directories (gitignored):**
+  - `build/` — All ephemeral Gradle intermediates, dex caches, and test/lint reports (`build/app/`, `build/core/`).
+  - `artifacts/packages/` — Assembled APKs and AABs (mirrored from `build/app/outputs/`, preserved across `gradlew clean`).
+  - `artifacts/native/` — Compiled `.so` native libraries (`jniLibs/<abi>/`, `directJniLibs/<abi>/`), kept completely outside `modules/app/src/`.
 
 ---
 
-## Native Libraries (`tunnel-go/` & Optional `cloudflared`)
+## Native Libraries (`modules/tunnel-go/` & Optional `cloudflared`)
 
 ### Tailscale `tsnet` Funnel (`libtsnet_tunnel.so`)
 
-Compiled native `.so` binaries are **gitignored** (only `tunnel-go/` sources are tracked) and compiled via standard Go `-buildmode=c-shared` + C JNI (`tunnel-go/jni_android.c`, zero `gomobile` dependency) with `-Wl,-z,max-page-size=16384` (16 KB page alignment). If omitted, Gradle builds still succeed and the app gracefully falls back to Local-Only mode:
+Compiled native `.so` binaries are **gitignored** (only `modules/tunnel-go/` sources are tracked) and compiled via standard Go `-buildmode=c-shared` + C JNI (`modules/tunnel-go/jni_android.c`, zero `gomobile` dependency) with `-Wl,-z,max-page-size=16384` (16 KB page alignment). If omitted, Gradle builds still succeed and the app gracefully falls back to Local-Only mode:
 
 ```powershell
 # Windows PowerShell
-cd tunnel-go
+cd modules\tunnel-go
 go test ./...
 .\build-so.ps1 -Abis arm64-v8a   # single ABI (fast/slim local dev)
 .\build-so.ps1                   # both arm64-v8a and x86_64
@@ -70,22 +74,22 @@ go test ./...
 
 ```bash
 # Linux / macOS
-cd tunnel-go
+cd modules/tunnel-go
 go test ./...
 ./build-so.sh arm64-v8a          # single ABI
 ./build-so.sh                    # both arm64-v8a and x86_64
 ```
 
 Outputs (gitignored):
-- `app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so`
-- `app/src/main/jniLibs/x86_64/libtsnet_tunnel.so`
+- `artifacts/native/jniLibs/arm64-v8a/libtsnet_tunnel.so`
+- `artifacts/native/jniLibs/x86_64/libtsnet_tunnel.so`
 
 ### Optional Bundled `cloudflared` (`direct` Flavor Only)
 
 Runtime binary downloads are forbidden. To enable Cloudflare Named / Quick Tunnels on `direct` builds, place a build-time ARM64 `cloudflared` binary at:
-- `app/src/direct/jniLibs/arm64-v8a/libcloudflared.so`
+- `artifacts/native/directJniLibs/arm64-v8a/libcloudflared.so`
 
-Because `app/src/direct/AndroidManifest.xml` sets `android:extractNativeLibs="true"`, Android unpacks it into `applicationInfo.nativeLibraryDir` where `CloudflareTunnelProvider` checks execute permission before launching.
+Because `modules/app/build.gradle.kts` sets `useLegacyPackaging = true` for the `direct` flavor (injecting `android:extractNativeLibs="true"`), Android unpacks it into `applicationInfo.nativeLibraryDir` where `CloudflareTunnelProvider` checks execute permission before launching.
 
 ---
 

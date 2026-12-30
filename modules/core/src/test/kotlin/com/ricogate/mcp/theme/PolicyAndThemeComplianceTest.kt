@@ -9,16 +9,26 @@ import java.nio.file.Path
 
 class PolicyAndThemeComplianceTest {
 
-    private fun resolveProjectRoot(): Path =
-        Path.of("").toAbsolutePath().let { cwd ->
-            if (cwd.fileName.toString() == "core") cwd.parent else cwd
+    private fun resolveProjectRoot(): Path {
+        var cur: Path? = Path.of("").toAbsolutePath()
+        while (cur != null) {
+            if (Files.exists(cur.resolve("settings.gradle.kts"))) return cur
+            cur = cur.parent
         }
+        return Path.of("").toAbsolutePath()
+    }
+
+    private fun resolveAppDir(): Path {
+        val root = resolveProjectRoot()
+        val grouped = root.resolve("modules/app")
+        return if (Files.exists(grouped)) grouped else root.resolve("app")
+    }
 
     @Test
     fun `play flavor manifests forbid restricted permissions and declare specialUse FGS`() {
-        val projectRoot = resolveProjectRoot()
-        val mainManifest = Files.readString(projectRoot.resolve("app/src/main/AndroidManifest.xml"))
-        val playManifest = Files.readString(projectRoot.resolve("app/src/play/AndroidManifest.xml"))
+        val appDir = resolveAppDir()
+        val mainManifest = Files.readString(appDir.resolve("src/main/AndroidManifest.xml"))
+        val playManifest = Files.readString(appDir.resolve("src/play/AndroidManifest.xml"))
         val combinedPlay = mainManifest + "\n" + playManifest
 
         val forbidden = listOf(

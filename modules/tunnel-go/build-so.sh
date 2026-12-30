@@ -3,9 +3,9 @@ set -euo pipefail
 
 # Builds tunnel-go into Android JNI shared libraries using standard Go `-buildmode=c-shared` + Android NDK.
 # Zero experimental gomobile dependency; zero runtime binary downloads.
-# Output:
-#   ../app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so
-#   ../app/src/main/jniLibs/x86_64/libtsnet_tunnel.so
+# Output (gitignored):
+#   ../../artifacts/native/jniLibs/arm64-v8a/libtsnet_tunnel.so
+#   ../../artifacts/native/jniLibs/x86_64/libtsnet_tunnel.so
 
 if ! command -v go >/dev/null 2>&1; then
   echo "Go (1.26+ recommended) is required on PATH." >&2
@@ -40,7 +40,7 @@ build_abi() {
   local abi="$1"
   local goarch="$2"
   local clang_name="$3"
-  local out_dir="../app/src/main/jniLibs/$abi"
+  local out_dir="../../artifacts/native/jniLibs/$abi"
   mkdir -p "$out_dir"
   local out_so="$out_dir/libtsnet_tunnel.so"
 

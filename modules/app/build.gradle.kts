@@ -112,6 +112,15 @@ android {
         buildConfig = true
     }
 
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDir(rootProject.layout.projectDirectory.dir("artifacts/native/jniLibs"))
+        }
+        getByName("direct") {
+            jniLibs.srcDir(rootProject.layout.projectDirectory.dir("artifacts/native/directJniLibs"))
+        }
+    }
+
     packaging {
         resources {
             excludes += setOf(
@@ -135,6 +144,63 @@ android {
     testOptions {
         unitTests.all {
             it.useJUnitPlatform()
+        }
+    }
+}
+
+// Per-flavor native library packaging:
+// - direct: extractNativeLibs=true (legacy packaging) so bundled libcloudflared.so is executable from nativeLibraryDir
+// - play:   strictly non-legacy (extractNativeLibs=false, Play Store hard invariant)
+androidComponents {
+    onVariants(selector().withFlavor("distribution" to "direct")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    }
+    onVariants(selector().withFlavor("distribution" to "play")) { variant ->
+        variant.packaging.jniLibs.useLegacyPackaging.set(false)
+    }
+}
+
+// Mirror assembled APKs and AABs into root artifacts/packages/ so deliverables live
+// separately from ephemeral build/ intermediates and survive `gradlew clean`.
+val packagesOutputDir = rootProject.layout.projectDirectory.dir("artifacts/packages").asFile
+val appVersionName = android.defaultConfig.versionName ?: "0.0.0"
+val appVersionCode = android.defaultConfig.versionCode ?: 1
+
+afterEvaluate {
+    val variantSpecs = listOf(
+        Triple("PlayDebug", "play", "debug"),
+        Triple("PlayRelease", "play", "release"),
+        Triple("DirectDebug", "direct", "debug"),
+        Triple("DirectRelease", "direct", "release")
+    )
+    for ((capName, fl, buildType) in variantSpecs) {
+        tasks.matching { it.name == "assemble$capName" }.configureEach {
+            doLast {
+                val apkDir = layout.buildDirectory.dir("outputs/apk/$fl/$buildType").get().asFile
+                if (!apkDir.isDirectory) return@doLast
+                val candidates = listOf(
+                    apkDir.resolve("app-$fl-$buildType.apk"),
+                    apkDir.resolve("app-$fl-$buildType-unsigned.apk")
+                )
+                val sourceApk = candidates.firstOrNull { it.isFile }
+                    ?: apkDir.listFiles { f -> f.isFile && f.extension.equals("apk", ignoreCase = true) }?.firstOrNull()
+                    ?: return@doLast
+                val suffix = if (sourceApk.name.contains("unsigned", ignoreCase = true)) "$buildType-unsigned" else buildType
+                val destName = "Ricogate-MCP-Android-v$appVersionName-c$appVersionCode-$fl-$suffix.apk"
+                packagesOutputDir.mkdirs()
+                sourceApk.copyTo(packagesOutputDir.resolve(destName), overwrite = true)
+            }
+        }
+        tasks.matching { it.name == "bundle$capName" }.configureEach {
+            doLast {
+                val bundleDir = layout.buildDirectory.dir("outputs/bundle/${fl}${buildType.replaceFirstChar { it.uppercase() }}").get().asFile
+                if (!bundleDir.isDirectory) return@doLast
+                val sourceAab = bundleDir.listFiles { f -> f.isFile && f.extension.equals("aab", ignoreCase = true) }?.firstOrNull()
+                    ?: return@doLast
+                val destName = "Ricogate-MCP-Android-v$appVersionName-c$appVersionCode-$fl-$buildType.aab"
+                packagesOutputDir.mkdirs()
+                sourceAab.copyTo(packagesOutputDir.resolve(destName), overwrite = true)
+            }
         }
     }
 }

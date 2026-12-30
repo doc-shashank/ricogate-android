@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - tunnel-go/**
+      - modules/tunnel-go/**
       - .github/workflows/tunnel-native.yml
   pull_request:
     branches: [main]
     paths:
-      - tunnel-go/**
+      - modules/tunnel-go/**
       - .github/workflows/tunnel-native.yml
   workflow_dispatch:
 
@@ -32,7 +32,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: stable
-          cache-dependency-path: tunnel-go/go.sum
+          cache-dependency-path: modules/tunnel-go/go.sum
 
       - name: Ensure Android NDK is available
         run: |
@@ -51,7 +51,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
 
       - name: Build Android JNI shared libraries
-        working-directory: tunnel-go
+        working-directory: modules/tunnel-go
         run: |
           chmod +x build-so.sh
           ./build-so.sh
@@ -63,8 +63,8 @@ jobs:
           import sys
 
           targets = [
-              "app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so",
-              "app/src/main/jniLibs/x86_64/libtsnet_tunnel.so",
+              "artifacts/native/jniLibs/arm64-v8a/libtsnet_tunnel.so",
+              "artifacts/native/jniLibs/x86_64/libtsnet_tunnel.so",
           ]
 
           for so_path in targets:
@@ -84,6 +84,6 @@ jobs:
         with:
           name: libtsnet_tunnel-so
           path: |
-            app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so
-            app/src/main/jniLibs/x86_64/libtsnet_tunnel.so
+            artifacts/native/jniLibs/arm64-v8a/libtsnet_tunnel.so
+            artifacts/native/jniLibs/x86_64/libtsnet_tunnel.so
           retention-days: 14

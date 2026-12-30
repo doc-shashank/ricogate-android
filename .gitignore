@@ -1,6 +1,8 @@
 .gradle/
 .kotlin/
+build/
 **/build/
+artifacts/
 local.properties
 *.iml
 .idea/
@@ -9,8 +11,8 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
-app/libs/*.aar
-app/src/*/jniLibs/**/*.so
-app/src/*/jniLibs/**/*.h
+**/libs/*.aar
+**/jniLibs/**/*.so
+**/jniLibs/**/*.h
 *.log
 /plans/

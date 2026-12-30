@@ -4,10 +4,10 @@ Guidance for coding agents working in `ricogate-android` (`Ricogate MCP Android`
 
 ## Project Overview
 
-Ricogate MCP Android is a **Kotlin + Ktor CIO + Jetpack Compose** Android port of Ricogate MCP split into three modules:
-- **`:core`** — Pure JVM Kotlin library (`kotlin("jvm")`, zero Android SDK dependencies) containing the Ktor CIO Streamable HTTP MCP server, OAuth 2.1 engine, 14-tool registry (with pure-Java Eclipse JGit), security guards, 2-pass edit engine, Undo snapshot store, theme specs, and tunnel/standby policies.
-- **`:app`** — Android application (`compileSdk 35`, `minSdk 26`, JDK 21 toolchain targeting JVM 17) with two distribution flavors (`play` and `direct`), `McpForegroundService`, `NotificationController`, `RicogateTileService`, `SafWorkspaceFs`, `AndroidDirectStorage`, `KeyStoreVault` (Android Keystore + Tink AEAD), `SettingsStore` (DataStore), tunnel providers, and the 4-tab Jetpack Compose UI.
-- **`tunnel-go/`** — Standard Go `-buildmode=c-shared` + C JNI (`jni_android.c`) Tailscale `tsnet` Funnel (`:443`) reverse proxy compiled at build time into `app/src/main/jniLibs/<abi>/libtsnet_tunnel.so`.
+Ricogate MCP Android is a **Kotlin + Ktor CIO + Jetpack Compose** Android port of Ricogate MCP split into three pure-source modules under `modules/` (with ephemeral Gradle builds in `build/` and deliverables/native `.so` outputs in `artifacts/`):
+- **`:core` (`modules/core/`)** — Pure JVM Kotlin library (`kotlin("jvm")`, zero Android SDK dependencies) containing the Ktor CIO Streamable HTTP MCP server, OAuth 2.1 engine, 14-tool registry (with pure-Java Eclipse JGit), security guards, 2-pass edit engine, Undo snapshot store, theme specs, and tunnel/standby policies.
+- **`:app` (`modules/app/`)** — Android application (`compileSdk 35`, `minSdk 26`, JDK 21 toolchain targeting JVM 17) with two distribution flavors (`play` and `direct`), `McpForegroundService`, `NotificationController`, `RicogateTileService`, `SafWorkspaceFs`, `AndroidDirectStorage`, `KeyStoreVault` (Android Keystore + Tink AEAD), `SettingsStore` (DataStore), tunnel providers, and the 4-tab Jetpack Compose UI.
+- **`modules/tunnel-go/`** — Standard Go `-buildmode=c-shared` + C JNI (`jni_android.c`) Tailscale `tsnet` Funnel (`:443`) reverse proxy compiled at build time into gitignored `artifacts/native/jniLibs/<abi>/libtsnet_tunnel.so`.
 
 ## Commands
 
@@ -27,7 +27,7 @@ Run Gradle tests and builds from the repository root (requires JDK 21 and Androi
 Run Go tunnel contract tests or rebuild the native `.so` libraries:
 
 ```powershell
-cd tunnel-go
+cd modules\tunnel-go
 go test ./...
 .\build-so.ps1      # Windows (or ./build-so.sh on Linux/macOS)
 ```
@@ -36,7 +36,7 @@ On Linux/macOS, replace `.\gradlew.bat` with `./gradlew`.
 
 ## Architecture Map
 
-- **`:core` (`core/src/main/kotlin/com/ricogate/mcp/`)**:
+- **`:core` (`modules/core/src/main/kotlin/com/ricogate/mcp/`)**:
   - `security/CodedError.kt` — Structured `CodedError(code, message, details, cause)` runtime exception.
   - `security/PathGuard.kt` — Multi-root folder jail (`primaryRoot` + `@alias` `MountedRoot`s), component-by-component symlink & dangling-symlink resolution (40-hop cap), per-root read-only enforcement, `.git`/`.gitmodules`/`.gitattributes` write guards, recursive directory guards (`assertDirHasNoSensitiveFiles`, `assertDirHasNoGitInternal`).
   - `security/SecretGuard.kt` — Sensitive filename/path detection (`.env*`, private keys, `.ssh/*`, `.aws/credentials`, etc.) with safe template allowlist (`.env.example`, `*.pub`, etc.) and `.git` internal segment detection.
@@ -50,7 +50,7 @@ On Linux/macOS, replace `.\gradlew.bat` with `./gradlew`.
   - `tools/SnapshotStore.kt` — Synchronized in-memory ring buffer (30 entries / 20 MB cap) with SHA-256 conflict checks and atomic revert.
   - `service/StandbyAndTunnel.kt` — `TunnelMode`, `TunnelPolicy` (BYO config validation, `429`/`1015` `Retry-After` parser), and `StandbyWatcher`.
   - `theme/RicogateThemes.kt` — 6 desktop-matched theme palettes (`ORIGINAL_DARK`, `ORIGINAL_LIGHT`, `OLIVE`, `PURPLE`, `BLUE`, `YELLOW`) and nonce-CSP OAuth consent HTML renderer (`OAuthConsentHtml`).
-- **`:app` (`app/src/main/java/com/ricogate/mcp/`)**:
+- **`:app` (`modules/app/src/main/java/com/ricogate/mcp/`)**:
   - `MainActivity.kt` — Compose host, SAF `OpenDocumentTree` picker, Direct FS path picker (`direct` flavor), runtime notification permission prompt, and Play-compliant manual battery settings launcher.
   - `service/McpForegroundService.kt` — `specialUse` foreground service hosting Ktor CIO on `127.0.0.1:2107`, `OAuthManager`, `SnapshotStore`, `StandbyWatcher`, and tunnel lifecycles.
   - `service/NotificationController.kt` — Persistent service notification (`Undo Last`, `Read-Only`, `Stop`) and high-priority heads-up OAuth consent notifications.
@@ -62,17 +62,17 @@ On Linux/macOS, replace `.\gradlew.bat` with `./gradlew`.
   - `storage/SettingsStore.kt` — Jetpack DataStore Preferences for non-secret settings and workspace pointers.
   - `tunnel/TsnetNativeBridge.kt` & `tunnel/TunnelProviders.kt` — JNI bridge (`TsnetBridgeBackend`) + `TsnetTunnelProvider` and `CloudflareTunnelProvider`.
   - `ui/screens/RicogateAppScreen.kt` & `ui/theme/RicogateComposeTheme.kt` — 4-tab Jetpack Compose dashboard and custom theme rendering.
-- **`tunnel-go/`**:
+- **`modules/tunnel-go/`**:
   - `tunnel.go`, `jni_android.c`, `tunnel_contract_test.go`, `build-so.ps1`, `build-so.sh` — Go `tsnet` Funnel reverse proxy and JNI exports (`tsnetStart`, `tsnetPublicURL`, `tsnetAuthURL`, `tsnetLastError`, `tsnetStop`).
 
 ## Hard Invariants (Enforced by Tests)
 
 1. **Pure-JVM `:core`**: Never import `android.*` or `androidx.*` classes in `:core`. Keep core security, MCP protocol, OAuth, edit, snapshot, and tool logic testable via `./gradlew :core:test`.
 2. **Strict `play` vs `direct` flavor separation**:
-   - Never add `MANAGE_EXTERNAL_STORAGE`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, or `android:extractNativeLibs="true"` to `app/src/main/AndroidManifest.xml` or `app/src/play/AndroidManifest.xml`.
-   - `play` flavor must keep `ALLOW_DIRECT_STORAGE = false` and `ALLOW_BUNDLED_CLOUDFLARED = false`.
+   - Never add `MANAGE_EXTERNAL_STORAGE`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, or `android:extractNativeLibs="true"` to `modules/app/src/main/AndroidManifest.xml` or `modules/app/src/play/AndroidManifest.xml`.
+   - `play` flavor must keep `ALLOW_DIRECT_STORAGE = false`, `ALLOW_BUNDLED_CLOUDFLARED = false`, and `useLegacyPackaging = false`.
 3. **Zero runtime binary downloads & zero arbitrary shell**: Never download executables (`cloudflared`, `tsnet`, etc.) at runtime, and never expose arbitrary shell execution tools on Android.
-4. **16 KB page-size alignment**: All native `.so` builds in `tunnel-go/` must pass `-Wl,-z,max-page-size=16384`.
+4. **16 KB page-size alignment**: All native `.so` builds in `modules/tunnel-go/` must pass `-Wl,-z,max-page-size=16384`.
 5. **Coded errors**: Throw `CodedError(code, message)` for expected failure modes (`VALIDATION_ERROR`, `OUTSIDE_JAIL`, `SECRET_BLOCKED`, `GIT_PROTECTED`, `READ_ONLY`, `NOT_FOUND`, `ALREADY_EXISTS`, `EDIT_NOT_FOUND`, `EDIT_AMBIGUOUS`, `BINARY_FILE`, `AMBIGUOUS_PATH`, `CONFLICT`, `SSRF_BLOCKED`, `DNS_LOOKUP_FAILED`, `TOO_MANY_REDIRECTS`, `UNSUPPORTED`).
 6. **Tool parity**: Read `docs/TOOL_AUTHORING.md` before adding or modifying any tool in `ToolRegistry.kt`. Update `ORDERED_ANDROID_TOOL_NAMES`, `ALL_DESCRIPTORS`, `dispatchTool`, `McpForegroundService.inferCategory`, `docs/TOOLS.md`, `README.md`, and `:core` tests.
 
@@ -86,7 +86,7 @@ On Linux/macOS, replace `.\gradlew.bat` with `./gradlew`.
 
 ## Testing Conventions
 
-- **`:core` tests (`core/src/test/kotlin/com/ricogate/mcp/`)** use JUnit 5 (`useJUnitPlatform()`), `kotlinx-coroutines-test`, and `ktor-server-test-host` (`testApplication`). Prefer `@TempDir` for isolated filesystem/JGit tests and injectable clocks (`nowMs`) / `urlFetcher` lambdas for deterministic tests.
-- **`:app` tests (`app/src/test/kotlin/com/ricogate/mcp/`)** test pure-Kotlin app-layer contracts (`SafTreeIndex`, `RicogateAppStore`, `WordDiffEngine`, `TsnetTunnelProvider` with mock `TsnetBridgeBackend`, `CloudflareTunnelProvider` output parsing, and manifest/flavor compliance) on both `play` and `direct` flavors.
-- **`tunnel-go/` tests** verify Go-side `tsnetBridge` lifecycle and contract invariants via `go test ./...`.
-- **Keep version pinned to `app/build.gradle.kts`** (`0.0.2`) unless a version bump is explicitly requested.
+- **`:core` tests (`modules/core/src/test/kotlin/com/ricogate/mcp/`)** use JUnit 5 (`useJUnitPlatform()`), `kotlinx-coroutines-test`, and `ktor-server-test-host` (`testApplication`). Prefer `@TempDir` for isolated filesystem/JGit tests and injectable clocks (`nowMs`) / `urlFetcher` lambdas for deterministic tests.
+- **`:app` tests (`modules/app/src/test/kotlin/com/ricogate/mcp/`)** test pure-Kotlin app-layer contracts (`SafTreeIndex`, `RicogateAppStore`, `WordDiffEngine`, `TsnetTunnelProvider` with mock `TsnetBridgeBackend`, `CloudflareTunnelProvider` output parsing, and manifest/flavor compliance) on both `play` and `direct` flavors.
+- **`modules/tunnel-go/` tests** verify Go-side `tsnetBridge` lifecycle and contract invariants via `go test ./...`.
+- **Keep version pinned to `modules/app/build.gradle.kts`** (`0.0.32`) unless a version bump is explicitly requested.

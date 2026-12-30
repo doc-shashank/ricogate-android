@@ -6,8 +6,8 @@ $ErrorActionPreference = "Stop"
 # Builds tunnel-go into Android JNI shared libraries using standard Go `-buildmode=c-shared` + Android NDK.
 # Zero experimental gomobile dependency; zero runtime binary downloads.
 # Output (gitignored):
-#   ../app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so
-#   ../app/src/main/jniLibs/x86_64/libtsnet_tunnel.so
+#   ../../artifacts/native/jniLibs/arm64-v8a/libtsnet_tunnel.so
+#   ../../artifacts/native/jniLibs/x86_64/libtsnet_tunnel.so
 #
 # Usage:
 #   .\build-so.ps1                     # builds arm64-v8a + x86_64
@@ -72,7 +72,7 @@ foreach ($t in $targets) {
     if (-not (Test-Path $cc)) {
         throw "NDK compiler not found: $cc"
     }
-    $outDir = Join-Path "..\app\src\main\jniLibs" $t.Abi
+    $outDir = Join-Path "..\..\artifacts\native\jniLibs" $t.Abi
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     $outSo = Join-Path $outDir "libtsnet_tunnel.so"
 

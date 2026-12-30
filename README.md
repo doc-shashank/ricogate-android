@@ -3,7 +3,7 @@
 **Your web & mobile AI, working on your Android files. Nothing else.**
 
 > [!IMPORTANT]
-> **v0.0.2 is an active pre-release.** Ricogate MCP Android is currently under active development, and features, behavior, or documentation may change.
+> **v0.0.32 is an active pre-release.** Ricogate MCP Android is currently under active development, and features, behavior, or documentation may change.
 
 > [!NOTE]
 > **Ricogate MCP Android** is the native Kotlin, Ktor CIO, and Jetpack Compose port of **[Ricogate MCP](https://github.com/doc-shashank/ricogate-mcp)**. It runs a local-first Streamable HTTP MCP server on `127.0.0.1:2107` with encrypted BYO-account HTTPS tunneling so you can connect **Gemini Android / Gemini Web**, **Claude**, or **ChatGPT** custom MCP connectors directly to on-device folders.
@@ -70,19 +70,35 @@
 
 ## Build Guide
 
+### Repository Layout
+
+```text
+Ricogate_MCP_android_port/
+├── modules/
+│   ├── app/               # Pure Android source (:app) — no build/ or .so files inside src/
+│   ├── core/              # Pure JVM Kotlin source (:core)
+│   └── tunnel-go/         # Go + C JNI source for libtsnet_tunnel.so
+├── build/                 # [gitignored] All ephemeral Gradle intermediates & reports (build/app, build/core)
+├── artifacts/             # [gitignored] Persistent generated outputs (survives `gradlew clean`)
+│   ├── packages/          #   Assembled APKs & AABs (+ .sha256 / optional mapping zips)
+│   └── native/            #   Compiled .so libraries (jniLibs/<abi>/, directJniLibs/<abi>/)
+├── docs/                  # Architecture, security, tool & build guides
+└── gradle/                # Gradle wrapper & version catalog
+```
+
 ### Prerequisites
 
 - **JDK 21** (Gradle Kotlin toolchain is pinned to JDK 21, targeting JVM 17 bytecode).
 - **Android SDK** (`compileSdk 35`, `targetSdk 35`, `minSdk 26` / Android 8.0+). Point `ANDROID_HOME` or `local.properties` (`sdk.dir=...`) at your SDK.
-- **Go 1.23+ (1.26+ recommended)** and **Android NDK r28+ (r30 LTS recommended)** — required only if you want built-in **Tailscale `tsnet` Funnel** support (`libtsnet_tunnel.so`). Compiled `.so` binaries are gitignored and generated from `tunnel-go/`; if omitted, builds and unit tests still succeed and the app falls back to **Local Only (`127.0.0.1:2107`)**.
+- **Go 1.23+ (1.26+ recommended)** and **Android NDK r28+ (r30 LTS recommended)** — required only if you want built-in **Tailscale `tsnet` Funnel** support (`libtsnet_tunnel.so`). Compiled `.so` binaries are gitignored and generated from `modules/tunnel-go/` into `artifacts/native/jniLibs/<abi>/`; if omitted, builds and unit tests still succeed and the app falls back to **Local Only (`127.0.0.1:2107`)**.
 
-### 1. Build Native Tailscale JNI Library (`tunnel-go/`)
+### 1. Build Native Tailscale JNI Library (`modules/tunnel-go/`)
 
-Compile 16 KB page-aligned `libtsnet_tunnel.so` into `app/src/main/jniLibs/<abi>/`:
+Compile 16 KB page-aligned `libtsnet_tunnel.so` into `artifacts/native/jniLibs/<abi>/`:
 
 ```powershell
 # Windows PowerShell — single ABI for modern ARM64 phones (recommended for low disk usage)
-cd tunnel-go
+cd modules\tunnel-go
 .\build-so.ps1 -Abis arm64-v8a
 
 # Or build both arm64-v8a and x86_64 (for emulators / universal builds)
@@ -91,7 +107,7 @@ cd tunnel-go
 
 ```bash
 # Linux / macOS
-cd tunnel-go
+cd modules/tunnel-go
 ./build-so.sh arm64-v8a    # single ABI
 ./build-so.sh              # arm64-v8a + x86_64
 ```
@@ -101,11 +117,11 @@ cd tunnel-go
 Debug builds are automatically signed with your Android debug keystore (`~/.android/debug.keystore`) and install cleanly side-by-side with release builds (`com.ricogate.mcp.direct.debug`):
 
 ```powershell
-# Single signed direct debug APK (arm64-v8a only — keeps app/build/ small)
+# Single signed direct debug APK (arm64-v8a only — keeps build/ small)
 .\gradlew.bat :app:assembleDirectDebug -Pricogate.abis=arm64-v8a
 ```
 
-Output: `app/build/outputs/apk/direct/debug/app-direct-debug.apk`.
+Deliverable output: `artifacts/packages/Ricogate-MCP-Android-v0.0.32-c3-direct-debug.apk` (mirrored automatically from `build/app/outputs/apk/direct/debug/`).
 
 ### 3. Full Test Suite, Play Flavor & Release Builds
 
@@ -120,24 +136,25 @@ Output: `app/build/outputs/apk/direct/debug/app-direct-debug.apk`.
 # Assemble all universal debug APKs (omitting -Pricogate.abis packages all present ABIs)
 .\gradlew.bat :app:assemblePlayDebug :app:assembleDirectDebug
 
-# Assemble release APKs (R8 minification + resource shrinking enabled)
+# Assemble release APKs / AABs (R8 minification + resource shrinking enabled)
 .\gradlew.bat :app:assembleDirectRelease
 .\gradlew.bat :app:assemblePlayRelease
+.\gradlew.bat :app:bundlePlayRelease
 ```
 
 Release signing is optional and read from a gitignored `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) at the repository root or via `RICOGATE_KEYSTORE_PATH`, `RICOGATE_KEYSTORE_PASSWORD`, `RICOGATE_KEY_ALIAS`, and `RICOGATE_KEY_PASSWORD`. Without signing credentials, release APKs build unsigned; debug APKs are always debug-signed.
 
 ### Keeping Build & Artifact Size Low
 
-- **Build one flavor & ABI locally:** Passing `-Pricogate.abis=arm64-v8a` and assembling only `:app:assembleDirectDebug` avoids duplicating `x86_64` `.so` files and 4-variant intermediates/R8 mappings across `app/build/`.
-- **Clean caches when done:** Run `.\gradlew.bat clean` (or `closing android` from the workspace `scripts/` REPL) to reclaim intermediate build caches.
+- **Build one flavor & ABI locally:** Passing `-Pricogate.abis=arm64-v8a` and assembling only `:app:assembleDirectDebug` avoids duplicating `x86_64` `.so` files and 4-variant intermediates/R8 mappings across `build/`.
+- **Clean caches without losing APKs or `.so` libs:** Running `.\gradlew.bat clean` (or `closing android` from the workspace `scripts/` REPL) wipes ephemeral `build/` intermediates and reports while preserving `artifacts/packages/` and `artifacts/native/`.
 - **Workspace scripts (`../scripts/`):** If you use the Ricogate workspace scripts, configure local artifact behavior via `a artifacts show`, `a artifacts preset direct-debug|slim|full`, `a artifacts set <key> <value>`, and `a artifacts prune`.
 
 ---
 
 ## Documentation
 
-- [Release Notes](RELEASE_NOTES.md): what's included in Ricogate MCP Android v0.0.2.
+- [Release Notes](RELEASE_NOTES.md): changelog and version history.
 - [Tools Reference](docs/TOOLS.md): all 14 tools, schemas, annotations, and capabilities.
 - [App UI, Foreground Service & Tunnels](docs/APP_AND_TUNNELS.md): Compose dashboard, themes, notifications, Quick Settings tile, standby, and tunnel policies.
 - [Security Model](docs/SECURITY.md): OAuth 2.1, Folder Jail, Secret Guard, KeyStore Vault, SAF isolation, and SSRF hardening.
