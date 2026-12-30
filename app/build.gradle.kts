@@ -28,6 +28,12 @@ val hasReleaseSigning = releaseStoreFile != null &&
     !releaseKeyAlias.isNullOrEmpty() &&
     !releaseKeyPassword.isNullOrEmpty()
 
+val requestedAbis = (findProperty("ricogate.abis") as String?)
+    ?.split(',')
+    ?.map { it.trim() }
+    ?.filter { it.isNotEmpty() && !it.equals("all", ignoreCase = true) }
+    .orEmpty()
+
 android {
     namespace = "com.ricogate.mcp"
     compileSdk = 35
@@ -39,6 +45,11 @@ android {
         versionCode = 3
         versionName = "0.0.32"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        if (requestedAbis.isNotEmpty()) {
+            ndk {
+                abiFilters += requestedAbis
+            }
+        }
     }
 
     flavorDimensions += "distribution"
@@ -115,7 +126,8 @@ android {
                 "META-INF/AL2.0",
                 "META-INF/LGPL2.1",
                 "META-INF/io.netty.versions.properties",
-                "META-INF/*.kotlin_module"
+                "META-INF/*.kotlin_module",
+                "org/fusesource/jansi/internal/native/**"
             )
         }
     }

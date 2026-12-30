@@ -1,9 +1,17 @@
+param(
+    [string[]]$Abis = @('arm64-v8a', 'x86_64')
+)
+
 $ErrorActionPreference = "Stop"
 # Builds tunnel-go into Android JNI shared libraries using standard Go `-buildmode=c-shared` + Android NDK.
 # Zero experimental gomobile dependency; zero runtime binary downloads.
-# Output:
+# Output (gitignored):
 #   ../app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so
 #   ../app/src/main/jniLibs/x86_64/libtsnet_tunnel.so
+#
+# Usage:
+#   .\build-so.ps1                     # builds arm64-v8a + x86_64
+#   .\build-so.ps1 -Abis arm64-v8a     # builds arm64-v8a only (slim local dev)
 #
 # Prerequisites:
 #   - Go 1.26+ recommended (16 KB Android page-size fixes; minimum Go 1.23+)
@@ -32,10 +40,30 @@ if (-not (Test-Path $toolchainBin)) {
 }
 
 $apiLevel = 26
-$targets = @(
+$allTargets = @(
     @{ Abi = "arm64-v8a"; GoArch = "arm64"; Clang = "aarch64-linux-android$apiLevel-clang.cmd" },
     @{ Abi = "x86_64";    GoArch = "amd64"; Clang = "x86_64-linux-android$apiLevel-clang.cmd" }
 )
+
+$requestedAbis = @(
+    $Abis |
+        ForEach-Object { $_ -split ',' } |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+        Select-Object -Unique
+)
+
+if ($requestedAbis.Count -eq 0 -or ($requestedAbis -contains 'all')) {
+    $targets = $allTargets
+} else {
+    $knownAbis = @($allTargets | ForEach-Object { $_.Abi })
+    foreach ($abi in $requestedAbis) {
+        if ($knownAbis -notcontains $abi) {
+            throw "Unsupported ABI '$abi'. Valid values: $($knownAbis -join ', '), all."
+        }
+    }
+    $targets = @($allTargets | Where-Object { $requestedAbis -contains $_.Abi })
+}
 
 go mod tidy
 
@@ -63,4 +91,5 @@ foreach ($t in $targets) {
     if (Test-Path $genHeader) { Remove-Item $genHeader -Force -ErrorAction SilentlyContinue }
 }
 
-Write-Host "Built libtsnet_tunnel.so for arm64-v8a and x86_64 successfully."
+$builtAbis = ($targets | ForEach-Object { $_.Abi }) -join ", "
+Write-Host "Built libtsnet_tunnel.so for $builtAbis successfully."

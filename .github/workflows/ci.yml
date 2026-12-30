@@ -65,6 +65,46 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest --stacktrace
 
+      - name: Restore cached libtsnet_tunnel.so binaries
+        id: tunnel-so-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so
+            app/src/main/jniLibs/x86_64/libtsnet_tunnel.so
+          key: tunnel-so-${{ runner.os }}-${{ hashFiles('tunnel-go/go.mod', 'tunnel-go/go.sum', 'tunnel-go/*.go', 'tunnel-go/*.c', 'tunnel-go/build-so.sh') }}
+
+      - name: Setup Go (on native .so cache miss)
+        if: steps.tunnel-so-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: tunnel-go/go.sum
+
+      - name: Ensure Android NDK is available (on native .so cache miss)
+        if: steps.tunnel-so-cache.outputs.cache-hit != 'true'
+        run: |
+          NDK_DIR="${ANDROID_NDK_HOME:-}"
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            if [ -d "$ANDROID_HOME/ndk" ]; then
+              NDK_DIR="$(ls -1d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -n 1 || true)"
+            fi
+          fi
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            yes | "$SDKMANAGER" --install "ndk;28.0.13004108"
+            NDK_DIR="$ANDROID_HOME/ndk/28.0.13004108"
+          fi
+          echo "Using Android NDK: $NDK_DIR"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build libtsnet_tunnel.so (on native .so cache miss)
+        if: steps.tunnel-so-cache.outputs.cache-hit != 'true'
+        working-directory: tunnel-go
+        run: |
+          chmod +x build-so.sh
+          ./build-so.sh
+
       - name: Assemble debug APKs (play & direct)
         run: ./gradlew :app:assemblePlayDebug :app:assembleDirectDebug --stacktrace
 

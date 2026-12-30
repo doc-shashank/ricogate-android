@@ -68,31 +68,70 @@
 
 ---
 
-## Building
+## Build Guide
 
-Requires **JDK 21** and **Android SDK** (`compileSdk 35` / `minSdk 26`).
+### Prerequisites
 
-```powershell
-# Run pure-JVM core tests
-.\gradlew.bat :core:test
+- **JDK 21** (Gradle Kotlin toolchain is pinned to JDK 21, targeting JVM 17 bytecode).
+- **Android SDK** (`compileSdk 35`, `targetSdk 35`, `minSdk 26` / Android 8.0+). Point `ANDROID_HOME` or `local.properties` (`sdk.dir=...`) at your SDK.
+- **Go 1.23+ (1.26+ recommended)** and **Android NDK r28+ (r30 LTS recommended)** — required only if you want built-in **Tailscale `tsnet` Funnel** support (`libtsnet_tunnel.so`). Compiled `.so` binaries are gitignored and generated from `tunnel-go/`; if omitted, builds and unit tests still succeed and the app falls back to **Local Only (`127.0.0.1:2107`)**.
 
-# Run Android unit tests (both flavors)
-.\gradlew.bat :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest
+### 1. Build Native Tailscale JNI Library (`tunnel-go/`)
 
-# Assemble debug APKs
-.\gradlew.bat :app:assemblePlayDebug :app:assembleDirectDebug
-```
-
-### Rebuilding `libtsnet_tunnel.so` (Optional)
-
-Requires **Go** (1.23+, 1.26+ recommended) and **Android NDK** (r28+, r30 LTS recommended):
+Compile 16 KB page-aligned `libtsnet_tunnel.so` into `app/src/main/jniLibs/<abi>/`:
 
 ```powershell
+# Windows PowerShell — single ABI for modern ARM64 phones (recommended for low disk usage)
 cd tunnel-go
+.\build-so.ps1 -Abis arm64-v8a
+
+# Or build both arm64-v8a and x86_64 (for emulators / universal builds)
 .\build-so.ps1
 ```
 
-On Linux/macOS, run `cd tunnel-go && ./build-so.sh`. This builds 16 KB page-aligned `app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so` and `app/src/main/jniLibs/x86_64/libtsnet_tunnel.so`.
+```bash
+# Linux / macOS
+cd tunnel-go
+./build-so.sh arm64-v8a    # single ABI
+./build-so.sh              # arm64-v8a + x86_64
+```
+
+### 2. Assemble a Signed Debug APK (Fast / Slim Local Workflow)
+
+Debug builds are automatically signed with your Android debug keystore (`~/.android/debug.keystore`) and install cleanly side-by-side with release builds (`com.ricogate.mcp.direct.debug`):
+
+```powershell
+# Single signed direct debug APK (arm64-v8a only — keeps app/build/ small)
+.\gradlew.bat :app:assembleDirectDebug -Pricogate.abis=arm64-v8a
+```
+
+Output: `app/build/outputs/apk/direct/debug/app-direct-debug.apk`.
+
+### 3. Full Test Suite, Play Flavor & Release Builds
+
+```powershell
+# Pure-JVM :core tests
+.\gradlew.bat :core:test
+
+# Android unit tests (direct only, or both flavors)
+.\gradlew.bat :app:testDirectDebugUnitTest
+.\gradlew.bat :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest
+
+# Assemble all universal debug APKs (omitting -Pricogate.abis packages all present ABIs)
+.\gradlew.bat :app:assemblePlayDebug :app:assembleDirectDebug
+
+# Assemble release APKs (R8 minification + resource shrinking enabled)
+.\gradlew.bat :app:assembleDirectRelease
+.\gradlew.bat :app:assemblePlayRelease
+```
+
+Release signing is optional and read from a gitignored `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) at the repository root or via `RICOGATE_KEYSTORE_PATH`, `RICOGATE_KEYSTORE_PASSWORD`, `RICOGATE_KEY_ALIAS`, and `RICOGATE_KEY_PASSWORD`. Without signing credentials, release APKs build unsigned; debug APKs are always debug-signed.
+
+### Keeping Build & Artifact Size Low
+
+- **Build one flavor & ABI locally:** Passing `-Pricogate.abis=arm64-v8a` and assembling only `:app:assembleDirectDebug` avoids duplicating `x86_64` `.so` files and 4-variant intermediates/R8 mappings across `app/build/`.
+- **Clean caches when done:** Run `.\gradlew.bat clean` (or `closing android` from the workspace `scripts/` REPL) to reclaim intermediate build caches.
+- **Workspace scripts (`../scripts/`):** If you use the Ricogate workspace scripts, configure local artifact behavior via `a artifacts show`, `a artifacts preset direct-debug|slim|full`, `a artifacts set <key> <value>`, and `a artifacts prune`.
 
 ---
 

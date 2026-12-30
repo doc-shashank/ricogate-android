@@ -10,5 +10,7 @@ local.properties
 *.keystore
 keystore.properties
 app/libs/*.aar
+app/src/*/jniLibs/**/*.so
+app/src/*/jniLibs/**/*.h
 *.log
 /plans/

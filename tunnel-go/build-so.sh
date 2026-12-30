@@ -55,7 +55,37 @@ build_abi() {
   rm -f "$out_dir/libtsnet_tunnel.h"
 }
 
-build_abi "arm64-v8a" "arm64" "aarch64-linux-android${API_LEVEL}-clang"
-build_abi "x86_64"    "amd64" "x86_64-linux-android${API_LEVEL}-clang"
+REQUESTED_ABIS="${ABIS:-}"
+if [ "$#" -gt 0 ]; then
+  REQUESTED_ABIS="$*"
+fi
+if [ -z "$REQUESTED_ABIS" ] || [ "$REQUESTED_ABIS" = "all" ]; then
+  REQUESTED_ABIS="arm64-v8a x86_64"
+fi
+REQUESTED_ABIS="${REQUESTED_ABIS//,/ }"
 
-echo "Built libtsnet_tunnel.so for arm64-v8a and x86_64 successfully."
+BUILT_ABIS=()
+for abi in $REQUESTED_ABIS; do
+  case "$abi" in
+    arm64-v8a)
+      build_abi "arm64-v8a" "arm64" "aarch64-linux-android${API_LEVEL}-clang"
+      BUILT_ABIS+=("arm64-v8a")
+      ;;
+    x86_64)
+      build_abi "x86_64" "amd64" "x86_64-linux-android${API_LEVEL}-clang"
+      BUILT_ABIS+=("x86_64")
+      ;;
+    all)
+      build_abi "arm64-v8a" "arm64" "aarch64-linux-android${API_LEVEL}-clang"
+      build_abi "x86_64" "amd64" "x86_64-linux-android${API_LEVEL}-clang"
+      BUILT_ABIS+=("arm64-v8a" "x86_64")
+      break
+      ;;
+    *)
+      echo "Unsupported ABI: $abi (expected arm64-v8a, x86_64, or all)" >&2
+      exit 1
+      ;;
+  esac
+done
+
+echo "Built libtsnet_tunnel.so for ${BUILT_ABIS[*]} successfully."

@@ -21,7 +21,8 @@ Run from the repository root (use `./gradlew` on Linux/macOS):
 # Android app unit tests (both distribution flavors)
 .\gradlew.bat :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest
 
-# Assemble debug APKs
+# Assemble debug APKs (optionally pass -Pricogate.abis=arm64-v8a to keep local build artifacts small)
+.\gradlew.bat :app:assembleDirectDebug -Pricogate.abis=arm64-v8a
 .\gradlew.bat :app:assemblePlayDebug :app:assembleDirectDebug
 
 # Assemble release APKs (unsigned unless signing config is provided)
@@ -57,23 +58,25 @@ Defined in `app/build.gradle.kts` under flavor dimension `distribution`:
 
 ### Tailscale `tsnet` Funnel (`libtsnet_tunnel.so`)
 
-Compiled via standard Go `-buildmode=c-shared` + C JNI (`tunnel-go/jni_android.c`, zero `gomobile` dependency) with `-Wl,-z,max-page-size=16384` (16 KB page alignment):
+Compiled native `.so` binaries are **gitignored** (only `tunnel-go/` sources are tracked) and compiled via standard Go `-buildmode=c-shared` + C JNI (`tunnel-go/jni_android.c`, zero `gomobile` dependency) with `-Wl,-z,max-page-size=16384` (16 KB page alignment). If omitted, Gradle builds still succeed and the app gracefully falls back to Local-Only mode:
 
 ```powershell
 # Windows PowerShell
 cd tunnel-go
 go test ./...
-.\build-so.ps1
+.\build-so.ps1 -Abis arm64-v8a   # single ABI (fast/slim local dev)
+.\build-so.ps1                   # both arm64-v8a and x86_64
 ```
 
 ```bash
 # Linux / macOS
 cd tunnel-go
 go test ./...
-./build-so.sh
+./build-so.sh arm64-v8a          # single ABI
+./build-so.sh                    # both arm64-v8a and x86_64
 ```
 
-Outputs:
+Outputs (gitignored):
 - `app/src/main/jniLibs/arm64-v8a/libtsnet_tunnel.so`
 - `app/src/main/jniLibs/x86_64/libtsnet_tunnel.so`
 
